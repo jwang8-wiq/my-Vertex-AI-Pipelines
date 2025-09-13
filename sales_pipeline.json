@@ -1,0 +1,211 @@
+{
+  "components": {
+    "comp-evaluate-sales-model": {
+      "executorLabel": "exec-evaluate-sales-model",
+      "inputDefinitions": {
+        "artifacts": {
+          "dataset": {
+            "artifactType": {
+              "schemaTitle": "system.Dataset",
+              "schemaVersion": "0.0.1"
+            }
+          },
+          "model_artifact": {
+            "artifactType": {
+              "schemaTitle": "system.Model",
+              "schemaVersion": "0.0.1"
+            }
+          }
+        }
+      },
+      "outputDefinitions": {
+        "artifacts": {
+          "metrics": {
+            "artifactType": {
+              "schemaTitle": "system.Metrics",
+              "schemaVersion": "0.0.1"
+            }
+          }
+        }
+      }
+    },
+    "comp-get-sales-data": {
+      "executorLabel": "exec-get-sales-data",
+      "outputDefinitions": {
+        "artifacts": {
+          "dataset": {
+            "artifactType": {
+              "schemaTitle": "system.Dataset",
+              "schemaVersion": "0.0.1"
+            }
+          }
+        }
+      }
+    },
+    "comp-train-sales-model": {
+      "executorLabel": "exec-train-sales-model",
+      "inputDefinitions": {
+        "artifacts": {
+          "dataset": {
+            "artifactType": {
+              "schemaTitle": "system.Dataset",
+              "schemaVersion": "0.0.1"
+            }
+          }
+        }
+      },
+      "outputDefinitions": {
+        "artifacts": {
+          "model_artifact": {
+            "artifactType": {
+              "schemaTitle": "system.Model",
+              "schemaVersion": "0.0.1"
+            }
+          }
+        }
+      }
+    }
+  },
+  "deploymentSpec": {
+    "executors": {
+      "exec-evaluate-sales-model": {
+        "container": {
+          "args": [
+            "--executor_input",
+            "{{$}}",
+            "--function_to_execute",
+            "evaluate_sales_model"
+          ],
+          "command": [
+            "sh",
+            "-c",
+            "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip || python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1 python3 -m pip install --quiet --no-warn-script-location 'kfp==2.13.0' '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"'  &&  python3 -m pip install --quiet --no-warn-script-location 'pandas' 'scikit-learn' 'joblib' && \"$0\" \"$@\"\n",
+            "sh",
+            "-ec",
+            "program_path=$(mktemp -d)\n\nprintf \"%s\" \"$0\" > \"$program_path/ephemeral_component.py\"\n_KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         \"$program_path/ephemeral_component.py\"                         \"$@\"\n",
+            "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import *\n\ndef evaluate_sales_model(\n    dataset: Input[Dataset],\n    model_artifact: Input[Model],\n    metrics: Output[Metrics]\n):\n    \"\"\"Evaluates the model and logs metrics.\"\"\"\n    import pandas as pd\n    import joblib\n    from sklearn.metrics import mean_absolute_error\n\n    df = pd.read_csv(dataset.path)\n    X = df[['month', 'ad_spend']]\n    y_true = df['sales']\n\n    model = joblib.load(model_artifact.path)\n    y_pred = model.predict(X)\n\n    mae = mean_absolute_error(y_true, y_pred)\n\n    # Log metrics that will be visible in the Vertex AI UI\n    metrics.log_metric(\"mae\", mae)\n    print(f\"Model MAE: {mae}\")\n\n"
+          ],
+          "image": "python:3.11"
+        }
+      },
+      "exec-get-sales-data": {
+        "container": {
+          "args": [
+            "--executor_input",
+            "{{$}}",
+            "--function_to_execute",
+            "get_sales_data"
+          ],
+          "command": [
+            "sh",
+            "-c",
+            "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip || python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1 python3 -m pip install --quiet --no-warn-script-location 'kfp==2.13.0' '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"'  &&  python3 -m pip install --quiet --no-warn-script-location 'pandas' 'scikit-learn' 'joblib' && \"$0\" \"$@\"\n",
+            "sh",
+            "-ec",
+            "program_path=$(mktemp -d)\n\nprintf \"%s\" \"$0\" > \"$program_path/ephemeral_component.py\"\n_KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         \"$program_path/ephemeral_component.py\"                         \"$@\"\n",
+            "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import *\n\ndef get_sales_data(\n    dataset: Output[Dataset]\n):\n    \"\"\"Generates dummy sales data and saves it as a CSV file.\"\"\"\n    import pandas as pd\n    data = {\n        'month': range(1, 13),\n        'ad_spend': [1000, 1200, 1500, 1100, 1800, 2000, 2200, 2100, 2300, 2500, 2800, 3000],\n        'sales': [50, 55, 65, 58, 75, 85, 95, 90, 105, 115, 130, 150]\n    }\n    df = pd.DataFrame(data)\n    df.to_csv(dataset.path, index=False)\n\n"
+          ],
+          "image": "python:3.11"
+        }
+      },
+      "exec-train-sales-model": {
+        "container": {
+          "args": [
+            "--executor_input",
+            "{{$}}",
+            "--function_to_execute",
+            "train_sales_model"
+          ],
+          "command": [
+            "sh",
+            "-c",
+            "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip || python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1 python3 -m pip install --quiet --no-warn-script-location 'kfp==2.13.0' '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"'  &&  python3 -m pip install --quiet --no-warn-script-location 'pandas' 'scikit-learn' 'joblib' && \"$0\" \"$@\"\n",
+            "sh",
+            "-ec",
+            "program_path=$(mktemp -d)\n\nprintf \"%s\" \"$0\" > \"$program_path/ephemeral_component.py\"\n_KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         \"$program_path/ephemeral_component.py\"                         \"$@\"\n",
+            "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import *\n\ndef train_sales_model(\n    dataset: Input[Dataset],\n    model_artifact: Output[Model]\n):\n    \"\"\"Trains a simple model on the sales data.\"\"\"\n    import pandas as pd\n    from sklearn.ensemble import RandomForestRegressor\n    import joblib\n\n    df = pd.read_csv(dataset.path)\n    X = df[['month', 'ad_spend']]\n    y = df['sales']\n\n    model = RandomForestRegressor(n_estimators=100, random_state=42)\n    model.fit(X, y)\n\n    # Save the trained model to the output path provided by Vertex AI\n    joblib.dump(model, model_artifact.path)\n\n"
+          ],
+          "image": "python:3.11"
+        }
+      }
+    }
+  },
+  "pipelineInfo": {
+    "description": "A pipeline to train and evaluate a sales prediction model.",
+    "name": "customer-sales-model-pipeline"
+  },
+  "root": {
+    "dag": {
+      "tasks": {
+        "evaluate-sales-model": {
+          "cachingOptions": {
+            "enableCache": true
+          },
+          "componentRef": {
+            "name": "comp-evaluate-sales-model"
+          },
+          "dependentTasks": [
+            "get-sales-data",
+            "train-sales-model"
+          ],
+          "inputs": {
+            "artifacts": {
+              "dataset": {
+                "taskOutputArtifact": {
+                  "outputArtifactKey": "dataset",
+                  "producerTask": "get-sales-data"
+                }
+              },
+              "model_artifact": {
+                "taskOutputArtifact": {
+                  "outputArtifactKey": "model_artifact",
+                  "producerTask": "train-sales-model"
+                }
+              }
+            }
+          },
+          "taskInfo": {
+            "name": "evaluate-sales-model"
+          }
+        },
+        "get-sales-data": {
+          "cachingOptions": {
+            "enableCache": true
+          },
+          "componentRef": {
+            "name": "comp-get-sales-data"
+          },
+          "taskInfo": {
+            "name": "get-sales-data"
+          }
+        },
+        "train-sales-model": {
+          "cachingOptions": {
+            "enableCache": true
+          },
+          "componentRef": {
+            "name": "comp-train-sales-model"
+          },
+          "dependentTasks": [
+            "get-sales-data"
+          ],
+          "inputs": {
+            "artifacts": {
+              "dataset": {
+                "taskOutputArtifact": {
+                  "outputArtifactKey": "dataset",
+                  "producerTask": "get-sales-data"
+                }
+              }
+            }
+          },
+          "taskInfo": {
+            "name": "train-sales-model"
+          }
+        }
+      }
+    }
+  },
+  "schemaVersion": "2.1.0",
+  "sdkVersion": "kfp-2.13.0"
+}
